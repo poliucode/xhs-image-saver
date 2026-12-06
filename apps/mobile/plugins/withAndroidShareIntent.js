@@ -1,4 +1,8 @@
-const { withAndroidManifest, withMainActivity } = require('expo/config-plugins');
+const {
+  withAndroidManifest,
+  withMainActivity,
+  withProjectBuildGradle,
+} = require('expo/config-plugins');
 
 function hasSendIntentFilter(intentFilters = []) {
   return intentFilters.some((filter) =>
@@ -85,8 +89,32 @@ const withAndroidShareIntentActivity = (config) =>
     return modConfig;
   });
 
+const withShortCxxStagingDir = (config) =>
+  withProjectBuildGradle(config, (modConfig) => {
+    const marker = '// short-cxx-staging-dir';
+    if (!modConfig.modResults.contents.includes(marker)) {
+      const hook = `${marker}
+subprojects { sub ->
+  sub.plugins.withId("com.android.library") {
+    sub.android.externalNativeBuild.cmake.buildStagingDirectory = new File(rootProject.projectDir, "../../../.cxx/\${sub.name}").canonicalFile
+  }
+  sub.plugins.withId("com.android.application") {
+    sub.android.externalNativeBuild.cmake.buildStagingDirectory = new File(rootProject.projectDir, "../../../.cxx/\${sub.name}").canonicalFile
+  }
+}
+
+`;
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        'apply plugin: "expo-root-project"',
+        `${hook}apply plugin: "expo-root-project"`
+      );
+    }
+    return modConfig;
+  });
+
 module.exports = function withAndroidShareIntent(config) {
   config = withAndroidShareIntentManifest(config);
   config = withAndroidShareIntentActivity(config);
+  config = withShortCxxStagingDir(config);
   return config;
 };

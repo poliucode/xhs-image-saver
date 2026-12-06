@@ -1,10 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File, Paths } from 'expo-file-system';
 import type { NoteMetadata } from '@xhs-saver/shared';
 import { DEFAULT_API_BASE_URL, DEFAULT_API_KEY } from '../config/api';
 
-const SETTINGS_KEY = 'xhs_saver_settings_v1';
-const HISTORY_KEY = 'xhs_saver_history_v1';
-const SAVED_ASSETS_KEY = 'xhs_saver_saved_assets_v1';
+const SETTINGS_FILE = 'xhs_saver_settings_v1.json';
+const HISTORY_FILE = 'xhs_saver_history_v1.json';
+const SAVED_ASSETS_FILE = 'xhs_saver_saved_assets_v1.json';
 const MAX_HISTORY_ITEMS = 15;
 const MAX_SAVED_IDS = 300;
 
@@ -21,6 +21,41 @@ export interface HistoryEntry {
   note: NoteMetadata;
 }
 
+async function readJsonFile<T>(fileName: string, fallback: T): Promise<T> {
+  try {
+    const file = new File(Paths.document, fileName);
+    if (!file.exists) {
+      return fallback;
+    }
+    const content = await file.text();
+    if (!content.trim()) {
+      return fallback;
+    }
+    return JSON.parse(content) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeJsonFile(fileName: string, data: unknown): Promise<void> {
+  const file = new File(Paths.document, fileName);
+  if (!file.exists) {
+    file.create({ overwrite: true });
+  }
+  await file.write(JSON.stringify(data));
+}
+
+async function deleteJsonFile(fileName: string): Promise<void> {
+  try {
+    const file = new File(Paths.document, fileName);
+    if (file.exists) {
+      file.delete();
+    }
+  } catch {
+    // Ignore file cleanup error
+  }
+}
+
 export function getDefaultSettings(): AppSettings {
   return {
     apiBaseUrl: DEFAULT_API_BASE_URL,
@@ -32,42 +67,26 @@ export function getDefaultSettings(): AppSettings {
 
 export async function loadSettings(): Promise<AppSettings> {
   const defaults = getDefaultSettings();
-  try {
-    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-    if (!raw) {
-      return defaults;
-    }
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return {
-      apiBaseUrl: parsed.apiBaseUrl?.trim() || defaults.apiBaseUrl,
-      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : defaults.apiKey,
-      autoDetectClipboard:
-        typeof parsed.autoDetectClipboard === 'boolean'
-          ? parsed.autoDetectClipboard
-          : defaults.autoDetectClipboard,
-      saveLiveVideo:
-        typeof parsed.saveLiveVideo === 'boolean' ? parsed.saveLiveVideo : defaults.saveLiveVideo,
-    };
-  } catch {
-    return defaults;
-  }
+  const parsed = await readJsonFile<Partial<AppSettings>>(SETTINGS_FILE, {});
+  return {
+    apiBaseUrl: parsed.apiBaseUrl?.trim() || defaults.apiBaseUrl,
+    apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : defaults.apiKey,
+    autoDetectClipboard:
+      typeof parsed.autoDetectClipboard === 'boolean'
+        ? parsed.autoDetectClipboard
+        : defaults.autoDetectClipboard,
+    saveLiveVideo:
+      typeof parsed.saveLiveVideo === 'boolean' ? parsed.saveLiveVideo : defaults.saveLiveVideo,
+  };
 }
 
 export async function saveSettings(settings: AppSettings): Promise<void> {
-  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  await writeJsonFile(SETTINGS_FILE, settings);
 }
 
 export async function loadHistory(): Promise<HistoryEntry[]> {
-  try {
-    const raw = await AsyncStorage.getItem(HISTORY_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw) as HistoryEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = await readJsonFile<HistoryEntry[]>(HISTORY_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export async function addHistoryEntry(note: NoteMetadata): Promise<HistoryEntry[]> {
@@ -77,25 +96,17 @@ export async function addHistoryEntry(note: NoteMetadata): Promise<HistoryEntry[
     { noteId: note.noteId, savedAt: Date.now(), note },
     ...filtered,
   ].slice(0, MAX_HISTORY_ITEMS);
-  await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  await writeJsonFile(HISTORY_FILE, next);
   return next;
 }
 
 export async function clearHistory(): Promise<void> {
-  await AsyncStorage.removeItem(HISTORY_KEY);
+  await deleteJsonFile(HISTORY_FILE);
 }
 
 export async function loadSavedAssetIds(): Promise<string[]> {
-  try {
-    const raw = await AsyncStorage.getItem(SAVED_ASSETS_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw) as string[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = await readJsonFile<string[]>(SAVED_ASSETS_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export async function markAssetsSaved(assetIds: string[]): Promise<string[]> {
@@ -104,6 +115,6 @@ export async function markAssetsSaved(assetIds: string[]): Promise<string[]> {
   }
   const existing = await loadSavedAssetIds();
   const merged = Array.from(new Set([...assetIds, ...existing])).slice(0, MAX_SAVED_IDS);
-  await AsyncStorage.setItem(SAVED_ASSETS_KEY, JSON.stringify(merged));
+  await writeJsonFile(SAVED_ASSETS_FILE, merged);
   return merged;
 }
