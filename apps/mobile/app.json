@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "小红书无水印存图",
+    "slug": "xhs-image-saver",
+    "scheme": "xhssaver",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.saln137.xhsimagesaver",
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "需要向您的系统相册写入保存的无水印图片",
+        "NSPhotoLibraryUsageDescription": "需要访问您的相册以便创建专属相簿并保存图片"
+      }
+    },
+    "android": {
+      "package": "com.saln137.xhsimagesaver",
+      "permissions": [
+        "READ_MEDIA_IMAGES",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "apiBaseUrl": "http://localhost:8787"
+    }
+  }
+}

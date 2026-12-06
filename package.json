@@ -1,0 +1,14 @@
+{
+  "name": "xhs-image-saver",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.6.0",
+  "description": "Cross-platform mobile app (iOS & Android) and parsing backend for saving Xiaohongshu watermark-free images.",
+  "scripts": {
+    "build:shared": "pnpm --filter @xhs-saver/shared build",
+    "dev:server": "pnpm --filter @xhs-saver/server dev",
+    "dev:mobile": "pnpm --filter @xhs-saver/mobile start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
