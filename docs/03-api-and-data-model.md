@@ -8,6 +8,10 @@
 
 - **Base Path**: `/api/v1`
 - **数据格式**: `application/json; charset=utf-8`（媒体代理端点返回原始二进制流）
+- **可选鉴权（`API_KEY`）**：当服务端环境变量设置 `API_KEY` 时，除 `/api/v1/health` 外所有接口均需通过以下任一方式携带密钥：
+  - 请求头 `X-API-Key: <API_KEY>`
+  - 请求头 `Authorization: Bearer <API_KEY>`
+  - URL 查询参数 `?key=<API_KEY>`（主要供 iOS 快捷指令直接循环拉取 `/api/v1/proxy/media` 使用）
 - **统一成功与失败结构**:
   - 成功：`{ "success": true, ... }`
   - 失败：`{ "success": false, "error": { "code", "message", "retryable", "details?" } }`
@@ -26,6 +30,7 @@
   "status": "ok",
   "service": "xhs-image-saver-server",
   "version": "0.1.0",
+  "modules": ["xhs-image-saver"],
   "timestamp": "2026-12-06T04:40:00.000Z"
 }
 ```
@@ -109,11 +114,46 @@
 
 ---
 
-### 2.3 媒体流代理 `GET /api/v1/proxy/media`
+### 2.3 iOS 快捷指令专用解析 `POST /api/v1/shortcut/parse`（同时支持 `GET`）
 
-当移动端直连 CDN 遇到防盗链 `403` 时，通过本端点由服务端附带官方 `Referer` 透传流式下载。
+专为 Apple Shortcuts（不支持复杂对象数组遍历与自定义媒体请求头）设计的扁平结构接口。
 
-- **Query 参数**: `url`（必须为 URL 编码后的 `.xhscdn.com` 或 `.xiaohongshu.com` 地址）
+- **GET Query 参数 / POST JSON 字段**：
+  - `input`：小红书分享文案或 URL（必填）
+  - `mode`：`proxy`（默认，返回带签名 `key` 的代理下载地址）或 `direct`（直接返回原始 CDN 地址）
+  - `includeLivePhoto`：布尔值，默认 `true`
+
+**成功响应 (`200 OK`, `ShortcutParseResponse`)**：
+```json
+{
+  "success": true,
+  "noteId": "65a1b2c3d4e5f60718293a4b",
+  "title": "极简桌面搭建灵感",
+  "author": "设计日记",
+  "count": 2,
+  "imageUrls": [
+    "https://xhs.example.com/api/v1/proxy/media?url=...&filename=xhs_65a1b2c3d4e5f60718293a4b_1.jpg&key=...",
+    "https://xhs.example.com/api/v1/proxy/media?url=...&filename=xhs_65a1b2c3d4e5f60718293a4b_2.jpg&key=..."
+  ],
+  "directImageUrls": [
+    "https://ci.xiaohongshu.com/1040g00830abcdef?imageView2/2/w/0/format/jpg"
+  ],
+  "liveVideoUrls": [],
+  "hasLivePhoto": false,
+  "summary": "已解析「极简桌面搭建灵感」共 2 张无水印原图",
+  "cached": false
+}
+```
+
+---
+
+### 2.4 媒体流代理 `GET /api/v1/proxy/media`
+
+当移动端或 iOS 快捷指令直连 CDN 遇到防盗链 `403` 时，通过本端点由服务端附带官方 `Referer` 透传流式下载。
+
+- **Query 参数**:
+  - `url`（必须为 URL 编码后的 `.xhscdn.com` 或 `.xiaohongshu.com` 地址）
+  - `filename`（可选，安全过滤后设置 `Content-Disposition: inline; filename="..."`）
 - **成功响应 (`200 OK`)**: 二进制图像/视频流，附带上游 `Content-Type` 及 `Cache-Control: public, max-age=3600`
 - **失败响应 (`400 Bad Request`)**: 非白名单域名返回 `UNSUPPORTED_HOST`（防 SSRF）
 
@@ -130,6 +170,7 @@
 | `UPSTREAM_BLOCKED` | 502 | 是 | 获取页面受限，请稍后再试或检查服务端配置 |
 | `PARSE_FAILED` | 422 | 是 | 页面解析失败，请稍后重试（可能触发了风控校验） |
 | `RATE_LIMITED` | 429 | 是 | 操作太频繁，请等待几秒后再试 |
+| `UNAUTHORIZED` | 401 | 否 | API Key 缺失或错误，请检查服务鉴权配置 |
 | `INTERNAL_ERROR` | 500 | 是 | 服务端开小差了，请稍后重试 |
 
 ---

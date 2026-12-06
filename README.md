@@ -11,6 +11,8 @@
 - **双端统一体验**：基于 Expo + React Native + TypeScript 构建，同时支持 iOS 与 Android，Windows 环境下可通过 EAS Build 云构建 iOS 安装包。
 - **智能链接提取**：直接粘贴小红书整段分享口令，自动清洗无关文案与标点并提取 `xhslink.com` / `xiaohongshu.com` 有效链接。
 - **前后端分离可热更新**：链接解析、短链追踪、无水印 URL 构造与防盗链流式代理均由服务端承担，上游规则变更时无需重新发版审核 App。
+- **iOS 快捷指令原生适配**：内置 `/api/v1/shortcut/parse` 扁平接口与 `xhssaver://parse?input=...` Deep Link，支持“纯快捷指令一键存图（免装 App）”与“快捷指令唤起 App 选图”双模式。
+- **生产级 Docker Compose 与多服务扩展**：支持一键 Docker 化管理，内置 Cloudflare Tunnel、Caddy 自动 HTTPS、共享网络 `edge-net` 与后端模块注册口子，方便后续无缝挂载更多工具服务。
 - **安全与契约一致**：前后端共享 `@xhs-saver/shared` Zod 数据契约与严格域名白名单（防 SSRF）。
 - **实况图预留支持**：结构化区分普通高清图与 Live Photo（静图 + 视频流），并给出 iOS 原生实况合成路线图。
 
@@ -42,6 +44,7 @@ xhs-image-saver/
 2. [02. 系统架构与详细技术设计](docs/02-architecture-and-tech-design.md) — 前后端分离架构、小红书全链路解析原理、无水印 URL 规则、SSRF 防护
 3. [03. 接口契约与数据模型设计](docs/03-api-and-data-model.md) — REST API 规范、错误码字典、客户端 SQLite 数据表设计
 4. [04. 移动端双端（iOS & Android）专项设计](docs/04-mobile-ios-android-design.md) — iOS 相册/实况图/EAS 云构建、Android Scoped Storage 适配、并发下载队列
+5. [05. iOS 快捷指令接入与双节点 Docker 部署指南](docs/05-ios-shortcuts-and-docker-deploy.md) — Apple 快捷指令完整配置、Cloudflare Tunnel / Caddy HTTPS 与多服务扩展指南
 
 ---
 
@@ -79,11 +82,19 @@ pnpm typecheck
 pnpm test
 ```
 
-### 5. Docker 部署服务端
+### 5. Docker Compose 生产部署
 ```bash
-docker build -f apps/server/Dockerfile -t xhs-image-saver-server .
-docker run -d -p 8787:8787 --name xhs-server xhs-image-saver-server
+cp deploy/.env.docker.example .env
+# 按需修改 API_KEY 与域名/Tunnel 配置
+docker compose up -d --build
+
+# 启用 Cloudflare Tunnel（推荐国内主机免备案 HTTPS）
+docker compose --profile tunnel up -d
+
+# 或启用 Caddy 自动 HTTPS（推荐海外主机或已备案域名）
+docker compose --profile https up -d
 ```
+完整多节点部署与 iOS 快捷指令搭建步骤请参考 [05. iOS 快捷指令接入与双节点 Docker 部署指南](docs/05-ios-shortcuts-and-docker-deploy.md)。
 
 ---
 

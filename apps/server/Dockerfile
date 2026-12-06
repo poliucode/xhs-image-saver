@@ -1,7 +1,8 @@
 FROM node:24-alpine AS builder
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@12.6.0 --activate
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+RUN corepack enable && corepack prepare pnpm@12.6.0 --activate && pnpm config set registry "${NPM_REGISTRY}"
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc ./
 COPY packages/shared/package.json packages/shared/
@@ -26,4 +27,8 @@ COPY --from=builder /app/apps/server/package.json ./apps/server/package.json
 COPY --from=builder /app/apps/server/dist ./apps/server/dist
 
 EXPOSE 8787
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8787/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
 CMD ["node", "apps/server/dist/index.js"]

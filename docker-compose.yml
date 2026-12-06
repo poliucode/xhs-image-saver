@@ -1,0 +1,62 @@
+networks:
+  edge-net:
+    name: edge-net
+    driver: bridge
+
+services:
+  server:
+    container_name: xhs-image-saver-server
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    image: ${SERVER_IMAGE:-xhs-image-saver-server:local}
+    restart: unless-stopped
+    ports:
+      - "${HOST_BIND_ADDR:-0.0.0.0}:${HOST_BIND_PORT:-8787}:8787"
+    env_file:
+      - .env
+    mem_limit: 512m
+    networks:
+      - edge-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    container_name: edge-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/sites:/etc/caddy/sites:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge-net
+    depends_on:
+      - server
+
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: edge-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - edge-net
+    depends_on:
+      - server
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

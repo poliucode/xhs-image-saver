@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -11,39 +12,79 @@ import {
   View,
 } from 'react-native';
 import { type NoteMetadata, extractXhsUrl } from '@xhs-saver/shared';
-import { DEFAULT_API_BASE_URL } from '../config/api';
+import { DEFAULT_API_BASE_URL, DEFAULT_API_KEY } from '../config/api';
 import { ParseApiError, parseXhsNote } from '../services/parseApi';
+
+function extractInputFromDeepLink(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'xhssaver:') {
+      return null;
+    }
+    const rawInput = parsed.searchParams.get('input') || parsed.searchParams.get('url');
+    return rawInput ? rawInput.trim() : null;
+  } catch {
+    return null;
+  }
+}
 
 export function HomeScreen() {
   const [input, setInput] = useState('');
   const [apiBaseUrl, setApiBaseUrl] = useState(DEFAULT_API_BASE_URL);
+  const [apiKey, setApiKey] = useState(DEFAULT_API_KEY);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [note, setNote] = useState<NoteMetadata | null>(null);
 
   const detectedUrl = extractXhsUrl(input);
 
-  const handleParse = async () => {
-    setErrorMsg(null);
-    if (!detectedUrl) {
-      setErrorMsg('未识别到有效的小红书链接（支持 xhslink.com 与 xiaohongshu.com）');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const result = await parseXhsNote(input, apiBaseUrl);
-      setNote(result.data);
-    } catch (error) {
-      if (error instanceof ParseApiError) {
-        setErrorMsg(`${error.message} [${error.code}]`);
-      } else {
-        setErrorMsg('无法连接解析服务器，请检查后端地址或网络状态');
+  const runParse = useCallback(
+    async (rawText: string) => {
+      setErrorMsg(null);
+      const matched = extractXhsUrl(rawText);
+      if (!matched) {
+        setErrorMsg('未识别到有效的小红书链接（支持 xhslink.com 与 xiaohongshu.com）');
+        return;
       }
-    } finally {
-      setLoading(false);
-    }
-  };
+
+      setLoading(true);
+      try {
+        const result = await parseXhsNote(rawText, apiBaseUrl, apiKey);
+        setNote(result.data);
+      } catch (error) {
+        if (error instanceof ParseApiError) {
+          setErrorMsg(`${error.message} [${error.code}]`);
+        } else {
+          setErrorMsg('无法连接解析服务器，请检查后端地址或网络状态');
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [apiBaseUrl, apiKey]
+  );
+
+  useEffect(() => {
+    const handleIncomingUrl = (url: string | null | undefined) => {
+      const deepLinkInput = extractInputFromDeepLink(url);
+      if (deepLinkInput) {
+        setInput(deepLinkInput);
+        void runParse(deepLinkInput);
+      }
+    };
+
+    void Linking.getInitialURL().then(handleIncomingUrl);
+    const subscription = Linking.addEventListener('url', (event) => {
+      handleIncomingUrl(event.url);
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [runParse]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -61,7 +102,18 @@ export function HomeScreen() {
             onChangeText={setApiBaseUrl}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="http://localhost:8787"
+            placeholder="https://xhs.example.com"
+          />
+
+          <Text style={[styles.label, styles.labelSpacing]}>API Key（如服务端已开启鉴权）</Text>
+          <TextInput
+            style={styles.urlInput}
+            value={apiKey}
+            onChangeText={setApiKey}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            placeholder="可选，服务端未设置 API_KEY 时可留空"
           />
 
           <Text style={[styles.label, styles.labelSpacing]}>小红书分享口令或链接</Text>
@@ -71,7 +123,7 @@ export function HomeScreen() {
             onChangeText={setInput}
             multiline
             numberOfLines={4}
-            placeholder="粘贴小红书分享文案或 http://xhslink.com/... 链接"
+            placeholder="粘贴小红书分享文案、链接，或通过 iOS 快捷指令唤起"
             textAlignVertical="top"
           />
 
@@ -93,7 +145,7 @@ export function HomeScreen() {
 
             <TouchableOpacity
               style={[styles.button, styles.primaryButton, loading && styles.disabledButton]}
-              onPress={handleParse}
+              onPress={() => void runParse(input)}
               disabled={loading}
             >
               {loading ? (

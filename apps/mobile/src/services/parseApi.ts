@@ -4,7 +4,7 @@ import {
   ApiErrorResponseSchema,
   ParseResponseSchema,
 } from '@xhs-saver/shared';
-import { DEFAULT_API_BASE_URL } from '../config/api';
+import { DEFAULT_API_BASE_URL, DEFAULT_API_KEY } from '../config/api';
 
 export class ParseApiError extends Error {
   readonly code: string;
@@ -20,14 +20,20 @@ export class ParseApiError extends Error {
 
 export async function parseXhsNote(
   input: string,
-  baseUrl: string = DEFAULT_API_BASE_URL
+  baseUrl: string = DEFAULT_API_BASE_URL,
+  apiKey: string = DEFAULT_API_KEY
 ): Promise<ParseResponse> {
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/api/v1/parse`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (apiKey.trim()) {
+    headers['X-API-Key'] = apiKey.trim();
+  }
+
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify({
       input,
       includeLivePhoto: true,

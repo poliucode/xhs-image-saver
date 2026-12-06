@@ -1,0 +1,7 @@
+# Rename to <service>.caddy after adding a service container to the shared `edge-net` Docker network.
+# Example:
+#
+# other.example.com {
+#   encode gzip
+#   reverse_proxy other-service:3000
+# }

@@ -8,6 +8,7 @@ export const ApiErrorCodeSchema = z.enum([
   'UPSTREAM_BLOCKED',
   'PARSE_FAILED',
   'RATE_LIMITED',
+  'UNAUTHORIZED',
   'INTERNAL_ERROR',
 ]);
 
@@ -81,3 +82,31 @@ export const ApiErrorResponseSchema = z.object({
 });
 
 export type ApiErrorResponse = z.infer<typeof ApiErrorResponseSchema>;
+
+export const ShortcutDownloadModeSchema = z.enum(['proxy', 'direct']);
+
+export type ShortcutDownloadMode = z.infer<typeof ShortcutDownloadModeSchema>;
+
+export const ShortcutParseRequestSchema = z.object({
+  input: z.string().trim().min(1, '请输入小红书分享链接或口令').max(2048),
+  mode: ShortcutDownloadModeSchema.optional().default('proxy'),
+  includeLivePhoto: z.boolean().optional().default(true),
+});
+
+export type ShortcutParseRequest = z.infer<typeof ShortcutParseRequestSchema>;
+
+export const ShortcutParseResponseSchema = z.object({
+  success: z.literal(true),
+  noteId: z.string().min(1),
+  title: z.string(),
+  author: z.string(),
+  count: z.number().int().nonnegative(),
+  imageUrls: z.array(z.string().url()),
+  directImageUrls: z.array(z.string().url()),
+  liveVideoUrls: z.array(z.string().url()),
+  hasLivePhoto: z.boolean(),
+  summary: z.string(),
+  cached: z.boolean(),
+});
+
+export type ShortcutParseResponse = z.infer<typeof ShortcutParseResponseSchema>;
