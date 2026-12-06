@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 coverage/
+releases/
 *.tsbuildinfo
 
 # Expo / React Native
@@ -15,6 +16,7 @@ ios/
 android/
 web-build/
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key

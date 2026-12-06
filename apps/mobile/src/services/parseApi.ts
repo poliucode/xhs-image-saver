@@ -18,6 +18,36 @@ export class ParseApiError extends Error {
   }
 }
 
+export function buildProxyDownloadUrl(
+  baseUrl: string,
+  targetUrl: string,
+  fileName: string,
+  apiKey?: string
+): string {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const keyParam = apiKey?.trim() ? `&key=${encodeURIComponent(apiKey.trim())}` : '';
+  return `${cleanBase}/api/v1/proxy/media?url=${encodeURIComponent(targetUrl)}&filename=${encodeURIComponent(fileName)}${keyParam}`;
+}
+
+export async function checkServerHealth(
+  baseUrl: string
+): Promise<{ ok: boolean; modules?: string[]; error?: string }> {
+  const endpoint = `${baseUrl.replace(/\/+$/, '')}/api/v1/health`;
+  try {
+    const response = await fetch(endpoint, { method: 'GET' });
+    if (!response.ok) {
+      return { ok: false, error: `HTTP ${response.status}` };
+    }
+    const data = (await response.json()) as { status?: string; modules?: string[] };
+    if (data.status === 'ok') {
+      return { ok: true, modules: data.modules };
+    }
+    return { ok: false, error: '健康检查响应异常' };
+  } catch {
+    return { ok: false, error: '无法连接服务器，请检查地址与网络' };
+  }
+}
+
 export async function parseXhsNote(
   input: string,
   baseUrl: string = DEFAULT_API_BASE_URL,

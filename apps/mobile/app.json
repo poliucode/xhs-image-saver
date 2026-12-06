@@ -29,6 +29,18 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "需要访问相册以保存无水印原图",
+          "savePhotosPermission": "需要向您的相册写入保存的无水印图片",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo", "video"]
+        }
+      ],
+      "./plugins/withAndroidShareIntent"
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     },
