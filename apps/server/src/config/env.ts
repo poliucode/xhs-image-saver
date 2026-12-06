@@ -10,6 +10,18 @@ const EnvSchema = z.object({
   CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(600),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(1000).default(30),
   XHS_COOKIE: z.string().optional().default(''),
+  GUIDE_ENABLED: z
+    .preprocess((val) => {
+      if (val === 'false' || val === false || val === '0') {
+        return false;
+      }
+      return true;
+    }, z.boolean())
+    .default(true),
+  GUIDE_ACCESS_CODES: z.string().optional().default(''),
+  GUIDE_SESSION_SECRET: z.string().optional().default(''),
+  GUIDE_SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(604800).default(7200),
+  GUIDE_CODE_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(600),
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;

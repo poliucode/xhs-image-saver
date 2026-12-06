@@ -191,7 +191,7 @@ describe('Server API routes', () => {
 
     const healthRes = await app.request('/api/v1/health');
     const health = await healthRes.json();
-    expect(health.modules).toEqual(['xhs-image-saver', 'demo-tool']);
+    expect(health.modules).toEqual(['xhs-image-saver', 'demo-tool', 'guide']);
 
     const pingRes = await app.request('/api/v1/demo/ping');
     expect(pingRes.status).toBe(200);

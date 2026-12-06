@@ -1,6 +1,15 @@
 # 05. iOS 快捷指令接入与双节点 Docker 部署指南
 
-## 1. iOS 快捷指令（Apple Shortcuts）两种接入方式
+## 1. iOS 快捷指令（Apple Shortcuts）极简与在线教程
+
+服务端已内置**验证码保护的在线图文教程页**（`GET /guide`）：
+- **自用备用口令**：在 `.env` 配置 `GUIDE_ACCESS_CODES`（支持多个逗号分隔）。
+- **生成限时一次性 6 位验证码**（携带 `X-API-Key` 调用）：
+  ```bash
+  curl -X POST "https://xhs.example.com/api/v1/guide/codes" \
+    -H "X-API-Key: <你的API_KEY>"
+  ```
+- 未输入验证码前页面源码不含任何接口地址与 `API_KEY`，并且强制返回 `Cache-Control: no-store` 与 `X-Robots-Tag: noindex`，连续输错 5 次锁定 15 分钟。
 
 为满足 iPhone 在**不打开浏览器、不等待 App 审核**的情况下直接在小红书“分享菜单”一键保存无水印原图，本系统提供两种无缝配合的快捷指令模式：
 

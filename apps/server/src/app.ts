@@ -14,7 +14,9 @@ import {
 import { type ServerEnv, loadServerEnv } from './config/env.js';
 import { apiKeyAuth } from './middleware/auth.js';
 import { ipRateLimit } from './middleware/rateLimit.js';
+import { registerGuideRoutes } from './routes/guide.js';
 import { NoteCache } from './services/cache.js';
+import { GuideAuthService } from './services/guideAuth.js';
 import { HttpHtmlParserStrategy, ParserError, type ParserStrategy } from './services/parser.js';
 import { type ServiceModule, mountServiceModules } from './services/registry.js';
 
@@ -22,6 +24,7 @@ export interface AppDependencies {
   env?: ServerEnv;
   parser?: ParserStrategy;
   cache?: NoteCache;
+  guideAuth?: GuideAuthService;
   extraModules?: ServiceModule[];
   fetchImpl?: typeof fetch;
 }
@@ -74,11 +77,23 @@ export function createApp(deps: AppDependencies = {}) {
       fetchImpl: deps.fetchImpl,
     });
   const cache = deps.cache ?? new NoteCache(env.CACHE_TTL_SECONDS);
+  const guideAuth =
+    deps.guideAuth ??
+    new GuideAuthService({
+      apiKey: env.API_KEY,
+      accessCodes: env.GUIDE_ACCESS_CODES,
+      sessionSecret: env.GUIDE_SESSION_SECRET,
+      sessionTtlSeconds: env.GUIDE_SESSION_TTL_SECONDS,
+      defaultCodeTtlSeconds: env.GUIDE_CODE_TTL_SECONDS,
+    });
   const extraModules = deps.extraModules ?? [];
   const fetchFn = deps.fetchImpl ?? fetch;
 
   const app = new Hono();
   const mountedModules = mountServiceModules(app, extraModules);
+  if (env.GUIDE_ENABLED) {
+    mountedModules.push('guide');
+  }
 
   app.use(
     '*',
@@ -128,6 +143,16 @@ export function createApp(deps: AppDependencies = {}) {
   app.use('/api/v1/parse', rateLimitMiddleware, authMiddleware);
   app.use('/api/v1/shortcut/*', rateLimitMiddleware, authMiddleware);
   app.use('/api/v1/proxy/*', rateLimitMiddleware, authMiddleware);
+
+  if (env.GUIDE_ENABLED) {
+    registerGuideRoutes(app, {
+      env,
+      guideAuth,
+      resolveBaseUrl: (c) => resolvePublicBaseUrl(c, env.PUBLIC_BASE_URL),
+      rateLimitMiddleware,
+      authMiddleware,
+    });
+  }
 
   async function resolveAndParseNote(
     rawInput: string,
