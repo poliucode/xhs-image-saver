@@ -51,6 +51,8 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: edge-cloudflared
     restart: unless-stopped
+    environment:
+      TUNNEL_TRANSPORT_PROTOCOL: ${CLOUDFLARE_TUNNEL_PROTOCOL:-auto}
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
     networks:
       - edge-net
